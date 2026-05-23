@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090b12">
+  <title>弹幕爱心代码</title>
+  <style>
+    :root {
+      --bg: #090b12;
+      --panel: rgba(22, 27, 39, 0.72);
+      --line: rgba(154, 171, 210, 0.16);
+      --text: #f6f8ff;
+      --muted: #8f9bb7;
+      --pink: #ff5f9d;
+      --rose: #ff2f72;
+      --cyan: #7de7ff;
+      --mint: #88f49c;
+      --gold: #ffd36a;
+      --violet: #d8c8ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+    }
+
+    body {
+      height: 100vh;
+      height: 100svh;
+      touch-action: manipulation;
+    }
+
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(255, 47, 114, 0.18), transparent 28%),
+        radial-gradient(circle at 18% 22%, rgba(125, 231, 255, 0.13), transparent 23%),
+        radial-gradient(circle at 84% 12%, rgba(255, 211, 106, 0.12), transparent 20%),
+        linear-gradient(180deg, #111521 0%, #090b12 56%, #130914 100%);
+    }
+
+    .backdrop::before {
+      content: "";
+      position: absolute;
+      inset: 8vh 8vw 10vh;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background:
+        linear-gradient(90deg, rgba(255, 255, 255, 0.036) 0 1px, transparent 1px 100%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 38px),
+        var(--panel);
+      background-size: 52px 100%, 100% 38px, auto;
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.44);
+    }
+
+    .backdrop::after {
+      content: "for love in range(1314):  print(\"我会认真爱你\")";
+      position: absolute;
+      left: 12vw;
+      top: 14vh;
+      color: rgba(246, 248, 255, 0.22);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: clamp(13px, 2vw, 22px);
+      white-space: nowrap;
+    }
+
+    .stage {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      overflow: hidden;
+    }
+
+    .heart-line,
+    .screen-line {
+      position: absolute;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 5em;
+      max-width: 14em;
+      padding: 6px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 999px;
+      color: var(--text);
+      background: rgba(16, 20, 30, 0.62);
+      box-shadow:
+        0 0 18px rgba(255, 47, 114, 0.32),
+        inset 0 0 18px rgba(255, 255, 255, 0.05);
+      font-size: clamp(12px, 2.3vw, 17px);
+      font-weight: 800;
+      line-height: 1.2;
+      text-align: center;
+      white-space: nowrap;
+      text-shadow: 0 0 12px currentColor;
+      user-select: none;
+      will-change: transform, opacity;
+    }
+
+    .heart-line {
+      left: 50%;
+      top: 50%;
+      color: var(--color);
+      opacity: 0;
+      transform: translate3d(calc(var(--sx) * 1px), calc(var(--sy) * 1px), 0) scale(0.62);
+      animation: gather 920ms cubic-bezier(0.18, 0.92, 0.22, 1.08) forwards, heartbeat 1800ms ease-in-out infinite;
+      animation-delay: var(--delay), calc(var(--delay) + 900ms);
+    }
+
+    .heart-line.vanish {
+      animation: vanishHeart 760ms ease-in forwards;
+      animation-delay: 0ms;
+    }
+
+    .screen-line {
+      left: 0;
+      top: 0;
+      z-index: 4;
+      color: var(--color);
+      opacity: 0;
+      transform: translate3d(calc(var(--x) * 1px), calc(var(--y) * 1px), 0) scale(0.2);
+      animation: popDanmu var(--life) ease-out forwards;
+    }
+
+    .status {
+      position: fixed;
+      left: 50%;
+      bottom: max(22px, env(safe-area-inset-bottom));
+      z-index: 5;
+      transform: translateX(-50%);
+      width: min(90vw, 720px);
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .status h1 {
+      margin: 0;
+      font-size: clamp(26px, 7vw, 56px);
+      line-height: 1.08;
+      font-weight: 900;
+      letter-spacing: 0;
+      text-shadow: 0 0 26px rgba(255, 47, 114, 0.78);
+    }
+
+    .status p {
+      margin: 10px 0 0;
+      color: rgba(246, 248, 255, 0.66);
+      font-size: clamp(13px, 3.5vw, 18px);
+      line-height: 1.5;
+      font-weight: 600;
+    }
+
+    .flash {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at 50% 46%, rgba(255, 95, 157, 0.5), transparent 36%);
+    }
+
+    .flash.active {
+      animation: flash 820ms ease-out;
+    }
+
+    @keyframes gather {
+      0% {
+        opacity: 0;
+        transform: translate3d(calc(var(--sx) * 1px), calc(var(--sy) * 1px), 0) scale(0.62) rotate(var(--rot));
+      }
+      72% {
+        opacity: 1;
+        transform: translate3d(calc(var(--x) * 1px), calc(var(--y) * 1px), 0) scale(1.12) rotate(0deg);
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(calc(var(--x) * 1px), calc(var(--y) * 1px), 0) scale(1) rotate(0deg);
+      }
+    }
+
+    @keyframes heartbeat {
+      0%,
+      100% {
+        filter: brightness(1);
+      }
+      42% {
+        filter: brightness(1.34);
+      }
+      54% {
+        filter: brightness(0.95);
+      }
+      64% {
+        filter: brightness(1.2);
+      }
+    }
+
+    @keyframes vanishHeart {
+      0% {
+        opacity: 1;
+        transform: translate3d(calc(var(--x) * 1px), calc(var(--y) * 1px), 0) scale(1);
+        filter: brightness(1.25);
+      }
+      100% {
+        opacity: 0;
+        transform: translate3d(calc(var(--x) * 1px), calc(var(--y) * 1px), 0) scale(0.72);
+        filter: brightness(0.7) blur(5px);
+      }
+    }
+
+    @keyframes popDanmu {
+      0% {
+        opacity: 0;
+        transform: translate3d(calc(var(--x) * 1px), calc(var(--y) * 1px), 0) scale(0.22) rotate(var(--rot));
+      }
+      12% {
+        opacity: 1;
+        transform: translate3d(calc(var(--x) * 1px), calc(var(--y) * 1px), 0) scale(1) rotate(0deg);
+      }
+      72% {
+        opacity: 1;
+        transform: translate3d(calc((var(--x) + var(--dx)) * 1px), calc((var(--y) + var(--dy)) * 1px), 0) scale(1.04) rotate(0deg);
+      }
+      100% {
+        opacity: 0;
+        transform: translate3d(calc((var(--x) + var(--dx) * 1.25) * 1px), calc((var(--y) + var(--dy) * 1.25) * 1px), 0) scale(0.92) rotate(0deg);
+      }
+    }
+
+    @keyframes flash {
+      0% {
+        opacity: 0;
+      }
+      18% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .backdrop::before {
+        inset: 6vh 4vw 10vh;
+      }
+
+      .backdrop::after {
+        left: 8vw;
+        top: 11vh;
+      }
+
+      .heart-line,
+      .screen-line {
+        padding: 5px 9px;
+        min-width: 4.4em;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+  <main class="stage" id="stage" aria-label="弹幕爱心动画"></main>
+  <div class="flash" id="flash" aria-hidden="true"></div>
+  <section class="status">
+    <h1>弹幕爱心代码</h1>
+    <p id="statusText">弹幕正在拼成爱心...</p>
+  </section>
+
+  <script>
+    const stage = document.getElementById("stage");
+    const flash = document.getElementById("flash");
+    const statusText = document.getElementById("statusText");
+
+    const messages = [
+      "我一直都在",
+      "要好好吃饭",
+      "别总是熬夜",
+      "想把温柔都给你",
+      "你开心最重要",
+      "今天也很想你",
+      "我会一直偏爱你",
+      "愿你每天被爱包围",
+      "你值得所有美好",
+      "累了就靠近我",
+      "我会认真爱你",
+      "你的笑很珍贵",
+      "想陪你很久很久",
+      "别怕 我在",
+      "把好运都给你",
+      "愿你平安喜乐",
+      "我喜欢现在的你",
+      "也喜欢未来的你",
+      "你永远不是一个人",
+      "想把星星送给你",
+      "我会记得你的好",
+      "愿你被温柔以待",
+      "每天都想抱抱你",
+      "你是我的心动",
+      "我想一直陪着你",
+      "你的难过我也心疼",
+      "要照顾好自己",
+      "我会慢慢靠近你",
+      "愿你眼里有光",
+      "我爱你 不止今天"
+    ];
+
+    const colors = [
+      "#ff5f9d", "#ff2f72", "#7de7ff", "#88f49c", "#ffd36a", "#d8c8ff", "#ffffff"
+    ];
+
+    let burstTimer = null;
+    let statusTimer = null;
+
+    function heartPoint(t) {
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+      return { x, y: -y };
+    }
+
+    function randomMessage() {
+      return messages[Math.floor(Math.random() * messages.length)];
+    }
+
+    function randomColor(index = Math.floor(Math.random() * colors.length)) {
+      return colors[index % colors.length];
+    }
+
+    function clearTimers() {
+      if (burstTimer) {
+        clearInterval(burstTimer);
+        burstTimer = null;
+      }
+      if (statusTimer) {
+        clearTimeout(statusTimer);
+        statusTimer = null;
+      }
+    }
+
+    function buildHeart() {
+      clearTimers();
+      stage.innerHTML = "";
+      statusText.textContent = "弹幕正在拼成爱心...";
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const count = w < 720 ? 76 : 128;
+      const scale = Math.min(w, h) / (w < 720 ? 37 : 35);
+      const cx = w / 2;
+      const cy = h * (w < 720 ? 0.39 : 0.42);
+
+      for (let i = 0; i < count; i += 1) {
+        const t = (i / count) * Math.PI * 2;
+        const p = heartPoint(t);
+        const depth = 0.72 + (i % 5) * 0.055;
+        const x = cx + p.x * scale * depth;
+        const y = cy + p.y * scale * depth;
+        const fromTop = i % 4 === 0;
+        const fromRight = i % 4 === 1;
+        const fromBottom = i % 4 === 2;
+        const sx = fromRight ? w + 160 : fromTop || fromBottom ? Math.random() * w : -180;
+        const sy = fromTop ? -90 : fromBottom ? h + 90 : Math.random() * h;
+
+        const line = document.createElement("span");
+        line.className = "heart-line";
+        line.textContent = messages[i % messages.length];
+        line.style.setProperty("--x", (x - w / 2).toFixed(1));
+        line.style.setProperty("--y", (y - h / 2).toFixed(1));
+        line.style.setProperty("--sx", (sx - w / 2).toFixed(1));
+        line.style.setProperty("--sy", (sy - h / 2).toFixed(1));
+        line.style.setProperty("--rot", `${(Math.random() * 36 - 18).toFixed(1)}deg`);
+        line.style.setProperty("--delay", `${Math.floor(i * 17 + Math.random() * 90)}ms`);
+        line.style.setProperty("--color", randomColor(i));
+        stage.appendChild(line);
+      }
+
+      statusTimer = setTimeout(vanishHeart, count * 17 + 1850);
+    }
+
+    function vanishHeart() {
+      statusText.textContent = "爱心正在消失...";
+      document.querySelectorAll(".heart-line").forEach((line) => {
+        line.classList.add("vanish");
+      });
+      statusTimer = setTimeout(() => {
+        document.querySelectorAll(".heart-line").forEach((line) => line.remove());
+        startFullScreenDanmu();
+      }, 820);
+    }
+
+    function spawnDanmu() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const line = document.createElement("span");
+      line.className = "screen-line";
+      line.textContent = randomMessage();
+
+      const x = Math.random() * (w - 160);
+      const y = Math.random() * (h - 90);
+      const dx = (Math.random() - 0.5) * Math.min(w * 0.46, 420);
+      const dy = (Math.random() - 0.5) * Math.min(h * 0.35, 260);
+      const life = 1700 + Math.random() * 1500;
+
+      line.style.setProperty("--x", x.toFixed(1));
+      line.style.setProperty("--y", y.toFixed(1));
+      line.style.setProperty("--dx", dx.toFixed(1));
+      line.style.setProperty("--dy", dy.toFixed(1));
+      line.style.setProperty("--rot", `${(Math.random() * 30 - 15).toFixed(1)}deg`);
+      line.style.setProperty("--life", `${life.toFixed(0)}ms`);
+      line.style.setProperty("--color", randomColor());
+      line.style.fontSize = `${12 + Math.random() * 8}px`;
+      stage.appendChild(line);
+
+      window.setTimeout(() => {
+        line.remove();
+      }, life + 200);
+    }
+
+    function startFullScreenDanmu() {
+      flash.classList.remove("active");
+      void flash.offsetWidth;
+      flash.classList.add("active");
+      statusText.textContent = "满屏弹幕开始啦，轻触屏幕可重新播放";
+
+      for (let i = 0; i < 80; i += 1) {
+        window.setTimeout(spawnDanmu, i * 24);
+      }
+
+      burstTimer = setInterval(() => {
+        const batch = window.innerWidth < 720 ? 6 : 10;
+        for (let i = 0; i < batch; i += 1) {
+          window.setTimeout(spawnDanmu, i * 38);
+        }
+      }, 420);
+    }
+
+    window.addEventListener("resize", () => {
+      clearTimeout(window.__danmuResizeTimer);
+      window.__danmuResizeTimer = setTimeout(buildHeart, 140);
+    });
+
+    window.addEventListener("pointerdown", buildHeart);
+
+    buildHeart();
+  </script>
+</body>
+</html>
